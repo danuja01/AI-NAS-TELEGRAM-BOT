@@ -32,6 +32,8 @@ class RootSessionPathsTest(unittest.TestCase):
         secret.mkdir()
         self.secret_file = secret / "data.txt"
         self.secret_file.write_text("x", encoding="utf-8")
+        config.DISK_ROOT_PATH = str(Path(self.tmp.name))
+        config.FILE_ACCESS_ROOT_ONLY = True
         config.ALLOWED_PATHS = [str(allowed)]
         config.ROOT_PASSWORD = "test-secret"
         os.environ["ROOT_ACCESS_PATHS"] = str(secret)

@@ -90,15 +90,7 @@ def verify_root_password(password: str, user_id: int) -> tuple[bool, str]:
 
 def get_allowed_paths_for_user(user_id: Optional[int]) -> List[str]:
     """Paths visible to file commands and agent file tools for this user."""
-    bases: List[str] = []
-    seen = set()
-    for p in config.ALLOWED_PATHS:
-        if p and p not in seen:
-            seen.add(p)
-            bases.append(p)
     if user_id is not None and is_root_session_active(user_id):
-        for p in config.root_access_paths_effective():
-            if p and p not in seen:
-                seen.add(p)
-                bases.append(p)
-    return bases
+        return config.root_access_paths_effective()
+    # Non-root: use narrowest configured allowlist (still capped by FILE_ACCESS_ROOT_ONLY).
+    return list(config.ALLOWED_PATHS)

@@ -36,7 +36,8 @@ ALLOWED_USER_IDS=YOUR_TELEGRAM_USER_ID_HERE  # Get from @userinfobot
 
 # IMPORTANT PATHS
 DOCUMENT_PATH=/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988/loo/loch/IELTS/
-ALLOWED_PATHS=/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988/loo/loch/IELTS/,/home
+DISK_ROOT_PATH=/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988
+ALLOWED_PATHS=/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988
 
 # OPTIONAL (for web search)
 SERPER_API_KEY=

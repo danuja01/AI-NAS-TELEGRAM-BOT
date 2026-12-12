@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 
+import config
 from telegram import Update
 from telegram.ext import ContextTypes
 
@@ -77,7 +78,7 @@ async def run_root_password_followup(
         f"🔓 **Root file session active** (~{left} min).\n\n"
         "You can chat naturally — ask for files by name or path and the assistant can "
         "`search`, `preview`, and **send** them here.\n"
-        "Paths include your full NAS data roots (see `ROOT_ACCESS_PATHS` in `.env`).\n"
+        f"File access is limited to your NAS data disk (`{config.DISK_ROOT_PATH}`).\n"
         "Use `/rootlogout` when done.",
         parse_mode="Markdown",
     )

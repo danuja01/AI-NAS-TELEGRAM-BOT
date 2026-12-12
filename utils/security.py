@@ -182,10 +182,13 @@ def validate_path(path_str: str, allowed_paths: List[str] = None, user_id: int =
             allowed = Path(allowed_path).resolve()
             try:
                 path.relative_to(allowed)
+                if not config.path_within_file_access_root(str(path)):
+                    logger.warning(f"Path '{path}' is outside NAS file access root")
+                    return False
                 return True
             except ValueError:
                 continue
-        
+
         logger.warning(f"Path '{path}' is not within allowed paths")
         return False
         

@@ -2,12 +2,20 @@
 
 This bot can behave like a coding assistant for your NAS files: in a **private chat**, send normal messages and ask for documents by name or path. The AI uses **`nas_file_search`**, **`nas_file_list`**, **`nas_file_preview`**, and **`nas_file_send`** to deliver files into Telegram.
 
-## Normal vs elevated access
+## Single data disk
+
+All file browse, search, and send operations are restricted to **`DISK_ROOT_PATH`** (default):
+
+`/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988`
+
+With `FILE_ACCESS_ROOT_ONLY=true` (default), paths outside that folder are rejected even if `ALLOWED_PATHS` or `ROOT_ACCESS_PATHS` mention `/home` or other mounts.
 
 | Mode | Paths |
 |------|--------|
-| Default | `ALLOWED_PATHS` only |
-| After `/rootlogin` | Also `ROOT_ACCESS_PATHS` (or auto-merged disk root, document path, and storage scan paths) |
+| Default | `ALLOWED_PATHS` (defaults to the whole data disk) |
+| After `/rootlogin` | `ROOT_ACCESS_PATHS` or the same data disk |
+
+`/rootlogin` is only needed if you narrowed `ALLOWED_PATHS` to a subfolder and want the full disk for one session.
 
 Elevated access is **read-only through the file tools** — it does not open arbitrary shell on the host.
 
@@ -16,16 +24,21 @@ Elevated access is **read-only through the file tools** — it does not open arb
 1. Set in `.env`:
 
    ```bash
+   DISK_ROOT_PATH=/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988
+   ALLOWED_PATHS=/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988
+   FILE_ACCESS_ROOT_ONLY=true
    ROOT_PASSWORD=your_long_random_secret
    AGENT_FILE_TOOLS=true
    ```
 
-2. Restart the bot container.
+2. Mount that host path into the bot container (see `docker-compose.nas-host.yml`).
 
-3. In Telegram (private chat):
+3. Restart the bot container.
+
+4. In Telegram (private chat):
 
    - `/rootlogin` → send password as the **next message** (not on the same line as the command).
-   - Ask: “Send me `backup.zip` from media” or “Give me `/srv/.../config.yml`”.
+   - Ask: “Send me `backup.zip` from media” or “Give me `.../config.yml`” under your disk.
    - `/rootlogout` when finished.
 
 ## Limits
@@ -38,4 +51,4 @@ Elevated access is **read-only through the file tools** — it does not open arb
 
 - Keep `ALLOWED_USER_IDS` tight.
 - Use a strong `ROOT_PASSWORD`; never paste it in a group chat.
-- Mount only the NAS paths the bot should see in Docker (`ALLOWED_PATHS` / volumes).
+- Do not mount `/home` or the bot app data unless you intentionally set `FILE_ACCESS_ROOT_ONLY=false`.
