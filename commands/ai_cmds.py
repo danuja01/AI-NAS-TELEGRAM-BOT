@@ -139,6 +139,15 @@ async def execute_chat(
             from ai.security_assistant import crowdsec_security_chat_addon
 
             _cs_chat = crowdsec_security_chat_addon() + " "
+        _file_chat = ""
+        if config.AGENT_FILE_TOOLS:
+            _file_chat = (
+                "You have **file agent tools**: `nas_file_search`, `nas_file_list`, `nas_file_preview`, and "
+                "`nas_file_send` (uploads the file into this chat). When the user asks for a document, config, "
+                "log, or any path on the NAS, search if needed, then **nas_file_send** with the exact path. "
+                "After /rootlogin, broader NAS roots are available until the session expires; otherwise "
+                "only ALLOWED_PATHS apply. "
+            )
         response = await generate_with_tools_loop(
             prompt=message,
             context=full_ctx,
@@ -150,6 +159,7 @@ async def execute_chat(
                 "and **nas_request_docker_restart** / **nas_request_docker_stop** which post the same inline "
                 "Confirm/Cancel UI as /drestart and /dstop (nothing happens until the user taps Confirm). "
                 + _ro_chat
+                + _file_chat
                 + _cs_chat
                 + "The `## Recent conversation` block may include the bot's earlier replies (slash commands like /smart "
                 "or automated health alerts). Treat that text as what the user is replying to. "

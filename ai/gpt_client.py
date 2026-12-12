@@ -157,6 +157,12 @@ async def generate_with_tools_loop(
             from ai.security_assistant import crowdsec_security_chat_addon
 
             _cs_addon = " " + crowdsec_security_chat_addon()
+        _file_addon = ""
+        if config.AGENT_FILE_TOOLS:
+            _file_addon = (
+                " File tools: nas_file_search, nas_file_list, nas_file_preview, nas_file_send — use them when "
+                "the user wants a file from the NAS (search then send). /rootlogin widens reachable paths. "
+            )
         system_prompt = with_nas_scope(
             "You are a concise technical assistant for a NAS Telegram bot. "
             "You have tools for THIS host: temperatures, health score, **nas_cpu_stats** (per-core/thread CPU like `/cpu`), disks, network, SMART, "
@@ -164,6 +170,7 @@ async def generate_with_tools_loop(
             "storage paths, Docker reads, and **nas_request_docker_restart** / **nas_request_docker_stop** "
             "which post the same Telegram Confirm/Cancel buttons as /drestart and /dstop (nothing happens until the user confirms)."
             + _ro_tools
+            + _file_addon
             + _cs_addon
             + " For other destructive host actions, still point users to slash commands. "
             "For **unused or dangling Docker images** and reclaimable image space, tell users to run `/dimages` "

@@ -71,6 +71,10 @@ HELP_SECTION_BODIES: dict[str, str] = {
         "<code>/find</code> — Search filenames under allowed roots\n"
         "<code>/tree</code> — Directory tree outline\n"
         "<code>/storage</code> — Disk usage summary for key paths\n"
+        "<code>/rootlogin</code> — Unlock broader NAS paths for chat file delivery (password in next message)\n"
+        "<code>/rootlogout</code> — End elevated file session\n"
+        "<code>/rootstatus</code> — Whether root file session is active\n"
+        "<i>In private chat, ask naturally for a file — the AI can search and send it here.</i>\n"
     ),
     "ai": (
         "<b>AI</b>\n\n"

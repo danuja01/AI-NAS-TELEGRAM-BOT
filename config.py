@@ -68,6 +68,15 @@ def _env_bool(name: str, default: bool = False) -> bool:
 # When True, expose nas_host_readonly_profile to /chat /analyze /ask agent (allowlisted host reads; see services/readonly).
 AGENT_HOST_READONLY_TOOL = _env_bool("AGENT_HOST_READONLY_TOOL", False)
 
+# Agent file tools (search/list/preview/send via Telegram) in /chat, /analyze, and agent /ask.
+AGENT_FILE_TOOLS = _env_bool("AGENT_FILE_TOOLS", True)
+
+# Elevated NAS file trees after /rootlogin (see utils/root_session.py).
+ROOT_PASSWORD = os.getenv("ROOT_PASSWORD", "")
+ROOT_SESSION_MINUTES = max(5, int(os.getenv("ROOT_SESSION_MINUTES", "60")))
+# Telegram Bot API document limit is 50 MB; stay slightly under.
+TELEGRAM_MAX_FILE_MB = max(1, min(50, int(os.getenv("TELEGRAM_MAX_FILE_MB", "45"))))
+
 # When True, `get_network_stats()` runs `tailscale ip -4` (requires Tailscale CLI in the bot environment).
 NETWORK_TAILSCALE_CLI = _env_bool("NETWORK_TAILSCALE_CLI", True)
 
@@ -373,6 +382,26 @@ STORAGE_SCAN_PATHS = [
     for p in os.getenv("STORAGE_SCAN_PATHS", _default_scan_paths).split(",")
     if p.strip()
 ]
+
+
+def root_access_paths_effective() -> list[str]:
+    """
+    Extra directory roots unlocked while a root file session is active.
+    ROOT_ACCESS_PATHS overrides; otherwise merges document, disk root, and storage scan paths.
+    """
+    raw = os.getenv("ROOT_ACCESS_PATHS", "").strip()
+    if raw:
+        return [p.strip() for p in raw.split(",") if p.strip()]
+    seen: set[str] = set()
+    out: list[str] = []
+    for p in list(ALLOWED_PATHS) + (
+        [DOCUMENT_PATH] if DOCUMENT_PATH else []
+    ) + ([DISK_ROOT_PATH] if DISK_ROOT_PATH else []) + list(STORAGE_SCAN_PATHS):
+        if p and p not in seen:
+            seen.add(p)
+            out.append(p)
+    return out
+
 
 # Validation
 def validate_config():

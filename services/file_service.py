@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 
 import config
+from utils.root_session import get_allowed_paths_for_user
 from utils.security import validate_path, sanitize_filename
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,53 @@ def list_directory(path_str: str, user_id: int = None, apply_filter: bool = True
     except Exception as e:
         logger.error(f"Failed to list directory {path_str}: {e}")
         raise
+
+
+def search_files_all_roots(
+    pattern: str,
+    user_id: int | None = None,
+    max_results: int = 30,
+) -> List[Dict[str, Any]]:
+    """Search filename substring under every path allowed for this user."""
+    results: List[Dict[str, Any]] = []
+    seen_paths: set[str] = set()
+    for base in get_allowed_paths_for_user(user_id):
+        try:
+            batch = search_files(
+                pattern,
+                base_path=base,
+                user_id=user_id,
+                max_results=max_results - len(results),
+            )
+        except (PermissionError, FileNotFoundError, NotADirectoryError):
+            continue
+        for row in batch:
+            p = row.get("path", "")
+            if p in seen_paths:
+                continue
+            seen_paths.add(p)
+            results.append(row)
+            if len(results) >= max_results:
+                return results
+    return results
+
+
+def get_file_metadata(path_str: str, user_id: int | None = None) -> Dict[str, Any]:
+    if not validate_path(path_str, user_id=user_id):
+        raise PermissionError(f"Access to path '{path_str}' is not allowed")
+    path = Path(path_str).resolve()
+    if not path.exists():
+        raise FileNotFoundError(f"Path '{path_str}' does not exist")
+    if not path.is_file():
+        raise IsADirectoryError(f"'{path_str}' is not a file")
+    st = path.stat()
+    return {
+        "name": path.name,
+        "path": str(path),
+        "size": st.st_size,
+        "is_dir": False,
+        "modified": st.st_mtime,
+    }
 
 
 def search_files(pattern: str, base_path: str = None, user_id: int = None, max_results: int = 50) -> List[Dict[str, Any]]:

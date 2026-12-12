@@ -79,7 +79,7 @@ async def files_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     try:
-        files = list_directory(config.DOCUMENT_PATH)
+        files = list_directory(config.DOCUMENT_PATH, user_id=user_id)
         message = format_file_list(files, config.DOCUMENT_PATH)
         await update.message.reply_text(message, parse_mode='Markdown')
 
@@ -124,7 +124,7 @@ async def tree_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         await update.message.reply_text("🌳 Building directory tree...")
 
-        tree_lines = get_directory_tree(path, max_depth=2)
+        tree_lines = get_directory_tree(path, max_depth=2, user_id=user_id)
 
         if not tree_lines:
             await update.message.reply_text("❌ Empty directory or access denied")
