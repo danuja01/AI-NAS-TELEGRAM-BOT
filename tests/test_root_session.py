@@ -23,6 +23,8 @@ class RootSessionPathsTest(unittest.TestCase):
         import config
 
         self._orig_allowed = list(config.ALLOWED_PATHS)
+        self._orig_disk = config.DISK_ROOT_PATH
+        self._orig_root_only = config.FILE_ACCESS_ROOT_ONLY
         self._orig_root_pw = config.ROOT_PASSWORD
         self._orig_root_paths = os.environ.get("ROOT_ACCESS_PATHS")
         self.tmp = tempfile.TemporaryDirectory()
@@ -42,6 +44,8 @@ class RootSessionPathsTest(unittest.TestCase):
         import config
 
         config.ALLOWED_PATHS = self._orig_allowed
+        config.DISK_ROOT_PATH = self._orig_disk
+        config.FILE_ACCESS_ROOT_ONLY = self._orig_root_only
         config.ROOT_PASSWORD = self._orig_root_pw
         if self._orig_root_paths is None:
             os.environ.pop("ROOT_ACCESS_PATHS", None)
