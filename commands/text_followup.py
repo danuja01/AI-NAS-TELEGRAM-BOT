@@ -24,6 +24,7 @@ from utils.followup_state import (
     FOLLOWUP_DOCKER_LOGS,
     FOLLOWUP_RESTART_SERVICE,
     FOLLOWUP_FIND,
+    FOLLOWUP_ROOT_PASSWORD,
 )
 from utils.plain_text_ai_intent import plain_text_prefers_analyze
 from utils.security import enforce_message_rate_limit_reply, is_user_authorized
@@ -73,9 +74,11 @@ async def unified_pending_text_handler(update: Update, context: ContextTypes.DEF
             return
         clear_cmd_pending(context)
 
-        from commands import docker_cmds, service, filesystem
+        from commands import docker_cmds, service, filesystem, root_cmds
 
-        if cmd == FOLLOWUP_DOCKER_RESTART:
+        if cmd == FOLLOWUP_ROOT_PASSWORD:
+            await root_cmds.run_root_password_followup(update, context, user_id, text)
+        elif cmd == FOLLOWUP_DOCKER_RESTART:
             name = text.split()[0]
             await docker_cmds.send_restart_confirmation(update, context, user_id, name)
         elif cmd == FOLLOWUP_DOCKER_STOP:

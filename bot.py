@@ -41,6 +41,7 @@ from commands import (
     security_cmds,
 )
 from commands import text_followup
+from commands import root_cmds
 
 # Setup logging
 setup_logging()
@@ -108,6 +109,9 @@ TELEGRAM_BOT_COMMANDS = [
     BotCommand("find", "Find files"),
     BotCommand("tree", "Directory tree"),
     BotCommand("storage", "Disk usage paths"),
+    BotCommand("rootlogin", "Elevated NAS file access"),
+    BotCommand("rootlogout", "End elevated file session"),
+    BotCommand("rootstatus", "Root file session status"),
     BotCommand("services", "System services"),
     BotCommand("restart_service", "Restart service"),
     BotCommand("reboot", "Reboot (confirm)"),
@@ -282,6 +286,9 @@ def main():
     application.add_handler(CommandHandler("find", filesystem.find_command))
     application.add_handler(CommandHandler("tree", filesystem.tree_command))
     application.add_handler(CommandHandler("storage", filesystem.storage_command))
+    application.add_handler(CommandHandler("rootlogin", root_cmds.rootlogin_command))
+    application.add_handler(CommandHandler("rootlogout", root_cmds.rootlogout_command))
+    application.add_handler(CommandHandler("rootstatus", root_cmds.rootstatus_command))
     
     # Register command handlers - Service Management
     application.add_handler(CommandHandler("services", service.services_command))

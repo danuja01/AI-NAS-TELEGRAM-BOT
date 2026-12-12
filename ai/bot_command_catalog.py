@@ -58,6 +58,10 @@ Destructive actions use Telegram confirmations; tell users to run the command th
 - `/find` — Search filenames under allowed roots
 - `/tree` — Directory tree
 - `/storage` — Disk usage for configured paths
+- `/rootlogin` — Elevated NAS file access (password as next message; not on the command line)
+- `/rootlogout` — End elevated session
+- `/rootstatus` — Session status
+- In **/chat** / **/analyze** / agent **/ask**, when `AGENT_FILE_TOOLS=true`, the assistant may **search, list, preview, and send** files into the chat (`nas_file_*` tools). `/rootlogin` widens reachable paths (`ROOT_ACCESS_PATHS`).
 
 ## AI and documents
 - In a **private chat** with the bot, a normal text line (no `/`) is treated like **`/chat`**, unless the wording matches deep-analysis intent (then same as **`/analyze`**).

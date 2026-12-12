@@ -40,17 +40,28 @@ TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 # Ollama Configuration (optional fallback)
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
 
-# Document and File Paths
-DOCUMENT_PATH = os.getenv("DOCUMENT_PATH", "")
-ALLOWED_PATHS = [
-    path.strip() 
-    for path in os.getenv("ALLOWED_PATHS", "").split(",") 
-    if path.strip()
-]
+# NAS data disk — all bot file browse/search/send access is confined to this tree by default.
+DEFAULT_NAS_DISK_ROOT = "/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988"
+DISK_ROOT_PATH = (os.getenv("DISK_ROOT_PATH") or DEFAULT_NAS_DISK_ROOT).strip().rstrip("/")
 
-# Folder Filtering Configuration
-DISK_ROOT_PATH = '/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988'
-VISIBLE_ROOT_FOLDERS = ['documents', 'loo', 'media', 'photos', 'tutorials']
+# Document and File Paths
+_document_env = os.getenv("DOCUMENT_PATH", "").strip()
+DOCUMENT_PATH = _document_env or (f"{DISK_ROOT_PATH}/documents" if DISK_ROOT_PATH else "")
+
+_allowed_env = os.getenv("ALLOWED_PATHS", "").strip()
+if _allowed_env:
+    ALLOWED_PATHS = [p.strip().rstrip("/") for p in _allowed_env.split(",") if p.strip()]
+elif DISK_ROOT_PATH:
+    ALLOWED_PATHS = [DISK_ROOT_PATH]
+else:
+    ALLOWED_PATHS = []
+
+# Folder Filtering Configuration (top-level dirs shown when listing DISK_ROOT_PATH)
+VISIBLE_ROOT_FOLDERS = [
+    x.strip()
+    for x in os.getenv("VISIBLE_ROOT_FOLDERS", "documents,loo,media,photos,tutorials").split(",")
+    if x.strip()
+]
 
 # Conversation Settings
 CONVERSATION_HISTORY_LENGTH = int(os.getenv("CONVERSATION_HISTORY_LENGTH", "10"))
@@ -65,8 +76,41 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return v.strip().lower() in ("1", "true", "yes", "on")
 
 
+# Reject file paths outside DISK_ROOT_PATH even if ALLOWED_PATHS/ROOT_ACCESS_PATHS misconfigured.
+FILE_ACCESS_ROOT_ONLY = _env_bool("FILE_ACCESS_ROOT_ONLY", True)
+
+
+def _clamp_paths_to_file_root(paths: list[str]) -> list[str]:
+    if not FILE_ACCESS_ROOT_ONLY or not DISK_ROOT_PATH:
+        return paths
+    kept = [p for p in paths if path_within_file_access_root(p)]
+    return kept or ([DISK_ROOT_PATH] if DISK_ROOT_PATH else [])
+
+
+def path_within_file_access_root(path_str: str) -> bool:
+    """True if path is under DISK_ROOT_PATH (when FILE_ACCESS_ROOT_ONLY is enabled)."""
+    if not FILE_ACCESS_ROOT_ONLY or not DISK_ROOT_PATH:
+        return True
+    try:
+        path = Path(path_str).resolve()
+        root = Path(DISK_ROOT_PATH).resolve()
+        path.relative_to(root)
+        return True
+    except (ValueError, OSError):
+        return False
+
+
 # When True, expose nas_host_readonly_profile to /chat /analyze /ask agent (allowlisted host reads; see services/readonly).
 AGENT_HOST_READONLY_TOOL = _env_bool("AGENT_HOST_READONLY_TOOL", False)
+
+# Agent file tools (search/list/preview/send via Telegram) in /chat, /analyze, and agent /ask.
+AGENT_FILE_TOOLS = _env_bool("AGENT_FILE_TOOLS", True)
+
+# Elevated NAS file trees after /rootlogin (see utils/root_session.py).
+ROOT_PASSWORD = os.getenv("ROOT_PASSWORD", "")
+ROOT_SESSION_MINUTES = max(5, int(os.getenv("ROOT_SESSION_MINUTES", "60")))
+# Telegram Bot API document limit is 50 MB; stay slightly under.
+TELEGRAM_MAX_FILE_MB = max(1, min(50, int(os.getenv("TELEGRAM_MAX_FILE_MB", "45"))))
 
 # When True, `get_network_stats()` runs `tailscale ip -4` (requires Tailscale CLI in the bot environment).
 NETWORK_TAILSCALE_CLI = _env_bool("NETWORK_TAILSCALE_CLI", True)
@@ -373,6 +417,37 @@ STORAGE_SCAN_PATHS = [
     for p in os.getenv("STORAGE_SCAN_PATHS", _default_scan_paths).split(",")
     if p.strip()
 ]
+
+
+def root_access_paths_effective() -> list[str]:
+    """
+    Directory roots for an active /rootlogin session.
+    Defaults to the NAS data disk only (same tree as ALLOWED_PATHS default).
+    """
+    raw = os.getenv("ROOT_ACCESS_PATHS", "").strip()
+    if raw:
+        paths = [p.strip().rstrip("/") for p in raw.split(",") if p.strip()]
+    elif DISK_ROOT_PATH:
+        paths = [DISK_ROOT_PATH]
+    else:
+        paths = list(ALLOWED_PATHS)
+    if not FILE_ACCESS_ROOT_ONLY or not DISK_ROOT_PATH:
+        return paths
+    root = Path(DISK_ROOT_PATH).resolve()
+    kept: list[str] = []
+    for p in paths:
+        try:
+            Path(p).resolve().relative_to(root)
+            kept.append(p)
+        except (ValueError, OSError):
+            continue
+    return kept or ([DISK_ROOT_PATH] if DISK_ROOT_PATH else [])
+
+
+ALLOWED_PATHS = _clamp_paths_to_file_root(ALLOWED_PATHS)
+if DOCUMENT_PATH and not path_within_file_access_root(DOCUMENT_PATH):
+    DOCUMENT_PATH = f"{DISK_ROOT_PATH}/documents" if DISK_ROOT_PATH else ""
+
 
 # Validation
 def validate_config():

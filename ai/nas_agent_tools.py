@@ -17,7 +17,14 @@ import psutil
 import config
 from ai.agent_telegram import AgentTelegramBindings
 from services import docker_service as ds
-from services.file_service import get_storage_summary
+from services.file_service import (
+    get_file_metadata,
+    get_storage_summary,
+    list_directory,
+    preview_file,
+    search_files_all_roots,
+)
+from services.file_delivery import send_file_document
 from services.service_manager import list_common_services
 from services.smart_monitor import check_drive_warnings, get_all_drives, get_smart_data
 from services.host_runner import run_profile as host_run_profile
@@ -312,6 +319,59 @@ _NAS_AGENT_TOOLS_BASE: List[Dict[str, Any]] = [
     ),
 ]
 
+_NAS_AGENT_FILE_TOOLS = [
+    _tool_entry(
+        "nas_file_search",
+        (
+            "Search for files by filename substring across paths allowed for this user "
+            "(ALLOWED_PATHS; wider roots after /rootlogin). Use before sending when the user names "
+            "a file without a full path."
+        ),
+        {
+            "pattern": {"type": "string", "description": "Substring of the filename (case-insensitive)"},
+            "max_results": {
+                "type": "integer",
+                "description": "Max matches (default 20, max 40)",
+            },
+        },
+        required=["pattern"],
+    ),
+    _tool_entry(
+        "nas_file_list",
+        (
+            "List files and folders in one directory (must be under allowed roots for this user). "
+            "Use to browse toward a file the user asked for."
+        ),
+        {"path": {"type": "string", "description": "Absolute directory path"}},
+        required=["path"],
+    ),
+    _tool_entry(
+        "nas_file_preview",
+        (
+            "Read the first lines of a text file (max 1 MiB on disk). Use for quick inspection before sending."
+        ),
+        {
+            "path": {"type": "string", "description": "Absolute file path"},
+            "lines": {"type": "integer", "description": "Lines to read (default 40, max 200)"},
+        },
+        required=["path"],
+    ),
+    _tool_entry(
+        "nas_file_send",
+        (
+            "Send a file from the NAS to this Telegram chat as a downloadable document. "
+            "Use when the user asks to get/receive/download a specific file. "
+            f"Max size {config.TELEGRAM_MAX_FILE_MB} MB. "
+            "Requires an exact absolute path; call nas_file_search first if unsure."
+        ),
+        {
+            "path": {"type": "string", "description": "Absolute file path to upload"},
+            "caption": {"type": "string", "description": "Optional short caption"},
+        },
+        required=["path"],
+    ),
+]
+
 
 def get_nas_agent_tools(for_rag: bool = False) -> List[Dict[str, Any]]:
     """Tools for Chat Completions, including optional read-only host access when configured."""
@@ -324,6 +384,8 @@ def get_nas_agent_tools(for_rag: bool = False) -> List[Dict[str, Any]]:
         out.append(entry)
     if config.AGENT_HOST_READONLY_TOOL:
         out.append(_NAS_HOST_READONLY_PROFILE_TOOL_ENTRY)
+    if config.AGENT_FILE_TOOLS:
+        out.extend(_NAS_AGENT_FILE_TOOLS)
     return out
 
 
@@ -839,7 +901,77 @@ def _crowdsec_status() -> str:
         return json.dumps({"ok": False, "error": str(e)})
 
 
-def run_nas_tool(function_name: str, arguments: Dict[str, Any] | None) -> str:
+def _file_search(user_id: Optional[int], args: Dict[str, Any]) -> str:
+    pattern = str(args.get("pattern", "")).strip()
+    if len(pattern) < 1:
+        return json.dumps({"ok": False, "error": "pattern is required"})
+    max_n = args.get("max_results", 20)
+    try:
+        max_n = max(1, min(int(max_n), 40))
+    except (TypeError, ValueError):
+        max_n = 20
+    rows = search_files_all_roots(pattern, user_id=user_id, max_results=max_n)
+    from utils.root_session import is_root_session_active
+
+    return json.dumps(
+        {
+            "ok": True,
+            "pattern": pattern,
+            "root_session": bool(user_id and is_root_session_active(user_id)),
+            "count": len(rows),
+            "matches": rows,
+        },
+        default=str,
+    )
+
+
+def _file_list(user_id: Optional[int], args: Dict[str, Any]) -> str:
+    path = str(args.get("path", "")).strip()
+    if not path:
+        return json.dumps({"ok": False, "error": "path is required"})
+    try:
+        items = list_directory(path, user_id=user_id, apply_filter=False)
+        slim = [
+            {"name": i["name"], "path": i["path"], "is_dir": i["is_dir"], "size": i["size"]}
+            for i in items[:60]
+        ]
+        return json.dumps(
+            {"ok": True, "path": path, "count": len(items), "items": slim, "truncated": len(items) > 60},
+            default=str,
+        )
+    except PermissionError as e:
+        return json.dumps({"ok": False, "error": str(e)})
+    except (FileNotFoundError, NotADirectoryError) as e:
+        return json.dumps({"ok": False, "error": str(e)})
+
+
+def _file_preview(user_id: Optional[int], args: Dict[str, Any]) -> str:
+    path = str(args.get("path", "")).strip()
+    if not path:
+        return json.dumps({"ok": False, "error": "path is required"})
+    lines = args.get("lines", 40)
+    try:
+        lines = max(1, min(int(lines), 200))
+    except (TypeError, ValueError):
+        lines = 40
+    try:
+        meta = get_file_metadata(path, user_id=user_id)
+        body = preview_file(path, lines=lines, user_id=user_id)
+        return json.dumps(
+            {"ok": True, "path": meta["path"], "size": meta["size"], "preview_lines": lines, "text": body},
+            default=str,
+        )[:48000]
+    except PermissionError as e:
+        return json.dumps({"ok": False, "error": str(e)})
+    except (FileNotFoundError, ValueError, IsADirectoryError) as e:
+        return json.dumps({"ok": False, "error": str(e)})
+
+
+def run_nas_tool(
+    function_name: str,
+    arguments: Dict[str, Any] | None,
+    user_id: Optional[int] = None,
+) -> str:
     """
     Execute one tool by name. Returns a short JSON string for the model (never raises).
     """
@@ -886,6 +1018,16 @@ def run_nas_tool(function_name: str, arguments: Dict[str, Any] | None) -> str:
                     "ok": False,
                     "error": "This action must be dispatched with Telegram context (internal)",
                 }
+            )
+        if function_name == "nas_file_search":
+            return _file_search(user_id, args)
+        if function_name == "nas_file_list":
+            return _file_list(user_id, args)
+        if function_name == "nas_file_preview":
+            return _file_preview(user_id, args)
+        if function_name == "nas_file_send":
+            return json.dumps(
+                {"ok": False, "error": "nas_file_send must be dispatched with Telegram context"}
             )
         return json.dumps({"ok": False, "error": f"Unknown tool: {function_name}"})
     except Exception as e:
@@ -958,4 +1100,30 @@ async def dispatch_nas_agent_tool(
             }
         )
 
-    return await asyncio.to_thread(run_nas_tool, function_name, args)
+    if function_name == "nas_file_send":
+        if telegram_bind is None:
+            return json.dumps(
+                {"ok": False, "error": "Sending files requires an active Telegram chat context"}
+            )
+        if not config.AGENT_FILE_TOOLS:
+            return json.dumps({"ok": False, "error": "File tools disabled (AGENT_FILE_TOOLS=false)"})
+        path = str(args.get("path", "")).strip()
+        caption = str(args.get("caption", "")).strip() or None
+        if not path:
+            return json.dumps({"ok": False, "error": "path is required"})
+        try:
+            chat_id = telegram_bind.update.effective_chat.id
+            result = await send_file_document(
+                telegram_bind.context.bot,
+                chat_id,
+                path,
+                user_id=telegram_bind.user_id,
+                caption=caption,
+            )
+            return json.dumps(result, default=str)
+        except Exception as e:
+            logger.warning("nas_file_send: %s", e)
+            return json.dumps({"ok": False, "error": str(e)})
+
+    uid = telegram_bind.user_id if telegram_bind else None
+    return await asyncio.to_thread(run_nas_tool, function_name, args, uid)

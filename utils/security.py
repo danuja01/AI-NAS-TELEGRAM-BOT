@@ -16,6 +16,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 import config
+from utils.root_session import get_allowed_paths_for_user
 
 from utils.telegram_reply import reply_text_safe
 
@@ -160,13 +161,13 @@ def validate_path(path_str: str, allowed_paths: List[str] = None, user_id: int =
     Args:
         path_str: The path to validate
         allowed_paths: List of allowed base paths (defaults to config.ALLOWED_PATHS)
-        user_id: Reserved for API compatibility (ignored)
+        user_id: When set, elevated root sessions may widen allowed roots.
     
     Returns:
         True if path is valid and allowed, False otherwise
     """
     if allowed_paths is None:
-        allowed_paths = config.ALLOWED_PATHS
+        allowed_paths = get_allowed_paths_for_user(user_id)
     
     if not allowed_paths:
         logger.warning("No ALLOWED_PATHS configured. Rejecting all file access.")
@@ -181,10 +182,13 @@ def validate_path(path_str: str, allowed_paths: List[str] = None, user_id: int =
             allowed = Path(allowed_path).resolve()
             try:
                 path.relative_to(allowed)
+                if not config.path_within_file_access_root(str(path)):
+                    logger.warning(f"Path '{path}' is outside NAS file access root")
+                    return False
                 return True
             except ValueError:
                 continue
-        
+
         logger.warning(f"Path '{path}' is not within allowed paths")
         return False
         

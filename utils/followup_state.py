@@ -25,6 +25,7 @@ FOLLOWUP_DOCKER_DSTART = "docker_dstart"
 FOLLOWUP_DOCKER_LOGS = "docker_logs"
 FOLLOWUP_RESTART_SERVICE = "restart_service"
 FOLLOWUP_FIND = "find"
+FOLLOWUP_ROOT_PASSWORD = "root_password"
 
 
 def clear_ai_pending(context: ContextTypes.DEFAULT_TYPE) -> None:
