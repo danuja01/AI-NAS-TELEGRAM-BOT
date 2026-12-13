@@ -19,6 +19,7 @@ from ai.prompt_scope import with_nas_scope
 from ai.search_engine import search_web, is_search_available
 from ai.conversation_history import ConversationManager
 from database.memory import save_conversation, save_command
+from utils.root_session import file_access_needs_root_login, is_root_session_active, root_session_remaining_minutes
 from utils.followup_state import (
     clear_ai_pending,
     clear_all_followup,
@@ -141,13 +142,25 @@ async def execute_chat(
             _cs_chat = crowdsec_security_chat_addon() + " "
         _file_chat = ""
         if config.AGENT_FILE_TOOLS:
-            _file_chat = (
-                "You have **file agent tools**: `nas_file_search`, `nas_file_list`, `nas_file_preview`, and "
-                "`nas_file_send` (uploads the file into this chat). When the user asks for a document, config, "
-                "log, or any path on the NAS, search if needed, then **nas_file_send** with the exact path. "
-                "After /rootlogin, broader NAS roots are available until the session expires; otherwise "
-                "only ALLOWED_PATHS apply. "
-            )
+            if is_root_session_active(user_id):
+                left = root_session_remaining_minutes(user_id) or 0
+                _file_chat = (
+                    f"Root file session is **active** (~{left} min left). You may use `nas_file_search`, "
+                    "`nas_file_list`, `nas_file_preview`, and `nas_file_send` on the full NAS data disk "
+                    f"(`{config.DISK_ROOT_PATH}`). When the user asks for any file, search if needed, then "
+                    "**nas_file_send** so they receive it in Telegram. "
+                )
+            elif file_access_needs_root_login(user_id):
+                _file_chat = (
+                    "Full-disk file tools are **locked** until the user runs `/rootlogin`. Do not claim you "
+                    "sent a file from outside the documents folder. Tell them to `/rootlogin` first, then repeat "
+                    "their request. "
+                )
+            else:
+                _file_chat = (
+                    "You have **file agent tools** on the NAS data disk: `nas_file_search`, `nas_file_list`, "
+                    "`nas_file_preview`, and `nas_file_send`. When the user asks for a file, search then send. "
+                )
         response = await generate_with_tools_loop(
             prompt=message,
             context=full_ctx,

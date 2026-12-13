@@ -27,6 +27,9 @@ from utils.followup_state import (
     FOLLOWUP_ROOT_PASSWORD,
 )
 from utils.plain_text_ai_intent import plain_text_prefers_analyze
+from utils.plain_text_file_intent import plain_text_looks_like_file_request
+from utils.root_session import file_access_needs_root_login
+from utils.file_access_prompt import root_login_required_message
 from utils.security import enforce_message_rate_limit_reply, is_user_authorized
 
 logger = logging.getLogger(__name__)
@@ -124,6 +127,16 @@ async def unified_pending_text_handler(update: Update, context: ContextTypes.DEF
     from commands.alert_ack import handle_acknowledge_all_text
 
     if await handle_acknowledge_all_text(update, context):
+        return
+
+    import config
+
+    if (
+        config.AGENT_FILE_TOOLS
+        and plain_text_looks_like_file_request(text)
+        and file_access_needs_root_login(user_id)
+    ):
+        await update.message.reply_text(root_login_required_message(), parse_mode="Markdown")
         return
 
     from commands import ai_cmds

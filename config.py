@@ -109,6 +109,11 @@ AGENT_FILE_TOOLS = _env_bool("AGENT_FILE_TOOLS", True)
 # Elevated NAS file trees after /rootlogin (see utils/root_session.py).
 ROOT_PASSWORD = os.getenv("ROOT_PASSWORD", "")
 ROOT_SESSION_MINUTES = max(5, int(os.getenv("ROOT_SESSION_MINUTES", "60")))
+# When ROOT_PASSWORD is set, full-data-disk file access requires an active /rootlogin session.
+FILE_ACCESS_REQUIRES_ROOT_LOGIN = _env_bool(
+    "FILE_ACCESS_REQUIRES_ROOT_LOGIN",
+    bool((ROOT_PASSWORD or "").strip()),
+)
 # Telegram Bot API document limit is 50 MB; stay slightly under.
 TELEGRAM_MAX_FILE_MB = max(1, min(50, int(os.getenv("TELEGRAM_MAX_FILE_MB", "45"))))
 
