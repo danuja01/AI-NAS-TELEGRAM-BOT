@@ -22,6 +22,13 @@ services:
       - DISK_ROOT_PATH=${DISK_ROOT_PATH:-/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988}
       - FILE_ACCESS_ROOT_ONLY=${FILE_ACCESS_ROOT_ONLY:-true}
       - ALLOWED_PATHS=${ALLOWED_PATHS:-/srv/dev-disk-by-uuid-9ac22f70-05c6-442f-993b-0d9ca1ae5988}
+      # File agent + /rootlogin (must match host .env — compose does not mount .env into the container)
+      - ROOT_PASSWORD=${ROOT_PASSWORD:-}
+      - ROOT_SESSION_MINUTES=${ROOT_SESSION_MINUTES:-60}
+      - FILE_ACCESS_REQUIRES_ROOT_LOGIN=${FILE_ACCESS_REQUIRES_ROOT_LOGIN:-}
+      - AGENT_FILE_TOOLS=${AGENT_FILE_TOOLS:-true}
+      - TELEGRAM_MAX_FILE_MB=${TELEGRAM_MAX_FILE_MB:-45}
+      - AGENT_MAX_TOOL_ROUNDS=${AGENT_MAX_TOOL_ROUNDS:-12}
       - DATABASE_PATH=/app/data/bot.db
       - CHROMA_PATH=/app/data/chroma_db
       - LOG_FILE=/app/logs/bot.log

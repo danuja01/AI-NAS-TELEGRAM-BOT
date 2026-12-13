@@ -35,8 +35,13 @@ async def rootlogin_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     if not root_password_configured():
         await update.message.reply_text(
-            "⚠️ Root file access is not configured.\n\n"
-            "Set `ROOT_PASSWORD` in the bot `.env` and restart the container.",
+            "⚠️ Root file access is not configured **inside the running bot**.\n\n"
+            "Add `ROOT_PASSWORD=...` to the host `.env` next to `docker-compose.yml`, "
+            "ensure `docker-compose.yml` passes `ROOT_PASSWORD` into the container "
+            "(current repo does), then recreate:\n"
+            "`docker compose up -d --force-recreate`\n\n"
+            "Check: `docker compose exec nas-bot printenv ROOT_PASSWORD` should print a "
+            "non-empty line (password hidden).",
             parse_mode="Markdown",
         )
         return
