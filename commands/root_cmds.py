@@ -76,8 +76,8 @@ async def run_root_password_followup(
     await context.bot.send_message(
         chat_id,
         f"🔓 **Root file session active** (~{left} min).\n\n"
-        "You can chat naturally — ask for files by name or path and the assistant can "
-        "`search`, `preview`, and **send** them here.\n"
+        "You can chat naturally — ask for any file by name or path (e.g. “send me backup.zip”) "
+        "or use `/getfile report.pdf`. The assistant will search and deliver files here.\n"
         f"File access is limited to your NAS data disk (`{config.DISK_ROOT_PATH}`).\n"
         "Use `/rootlogout` when done.",
         parse_mode="Markdown",

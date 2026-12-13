@@ -910,9 +910,17 @@ def _file_search(user_id: Optional[int], args: Dict[str, Any]) -> str:
         max_n = max(1, min(int(max_n), 40))
     except (TypeError, ValueError):
         max_n = 20
-    rows = search_files_all_roots(pattern, user_id=user_id, max_results=max_n)
-    from utils.root_session import is_root_session_active
+    from utils.root_session import file_access_needs_root_login, is_root_session_active
 
+    if file_access_needs_root_login(user_id):
+        return json.dumps(
+            {
+                "ok": False,
+                "error": "Full-disk file access requires /rootlogin first",
+                "tell_user": "Ask them to send /rootlogin, then their ROOT password as the next message.",
+            }
+        )
+    rows = search_files_all_roots(pattern, user_id=user_id, max_results=max_n)
     return json.dumps(
         {
             "ok": True,
@@ -1099,6 +1107,22 @@ async def dispatch_nas_agent_tool(
                 ),
             }
         )
+
+    _NAS_FILE_TOOLS = frozenset(
+        {"nas_file_search", "nas_file_list", "nas_file_preview", "nas_file_send"}
+    )
+    if function_name in _NAS_FILE_TOOLS:
+        from utils.root_session import file_access_needs_root_login
+
+        uid = telegram_bind.user_id if telegram_bind else None
+        if file_access_needs_root_login(uid):
+            return json.dumps(
+                {
+                    "ok": False,
+                    "error": "Full-disk file access requires /rootlogin first",
+                    "tell_user": "Direct them to /rootlogin, then their password as the next message.",
+                }
+            )
 
     if function_name == "nas_file_send":
         if telegram_bind is None:

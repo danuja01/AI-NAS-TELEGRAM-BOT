@@ -88,9 +88,23 @@ def verify_root_password(password: str, user_id: int) -> tuple[bool, str]:
     return True, "ok"
 
 
+def file_access_needs_root_login(user_id: Optional[int]) -> bool:
+    if user_id is None:
+        return False
+    return (
+        config.FILE_ACCESS_REQUIRES_ROOT_LOGIN
+        and root_password_configured()
+        and not is_root_session_active(user_id)
+    )
+
+
 def get_allowed_paths_for_user(user_id: Optional[int]) -> List[str]:
     """Paths visible to file commands and agent file tools for this user."""
     if user_id is not None and is_root_session_active(user_id):
         return config.root_access_paths_effective()
-    # Non-root: use narrowest configured allowlist (still capped by FILE_ACCESS_ROOT_ONLY).
+    if file_access_needs_root_login(user_id):
+        paths: List[str] = []
+        if config.DOCUMENT_PATH and config.path_within_file_access_root(config.DOCUMENT_PATH):
+            paths.append(config.DOCUMENT_PATH)
+        return paths
     return list(config.ALLOWED_PATHS)
