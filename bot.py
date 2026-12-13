@@ -42,6 +42,7 @@ from commands import (
 )
 from commands import text_followup
 from commands import root_cmds
+from commands import shell_nav
 
 # Setup logging
 setup_logging()
@@ -108,6 +109,10 @@ TELEGRAM_BOT_COMMANDS = [
     BotCommand("files", "Browse files"),
     BotCommand("find", "Find files"),
     BotCommand("getfile", "Send a file to this chat"),
+    BotCommand("ls", "List folder (shell)"),
+    BotCommand("cd", "Change folder / list"),
+    BotCommand("pwd", "Show current folder"),
+    BotCommand("back", "Parent folder (cd ..)"),
     BotCommand("tree", "Directory tree"),
     BotCommand("storage", "Disk usage paths"),
     BotCommand("rootlogin", "Elevated NAS file access"),
@@ -290,6 +295,10 @@ def main():
     application.add_handler(CommandHandler("files", filesystem.files_command))
     application.add_handler(CommandHandler("find", filesystem.find_command))
     application.add_handler(CommandHandler("getfile", filesystem.getfile_command))
+    application.add_handler(CommandHandler("ls", shell_nav.ls_command))
+    application.add_handler(CommandHandler("cd", shell_nav.cd_command))
+    application.add_handler(CommandHandler("pwd", shell_nav.pwd_command))
+    application.add_handler(CommandHandler("back", shell_nav.back_command))
     application.add_handler(CommandHandler("tree", filesystem.tree_command))
     application.add_handler(CommandHandler("storage", filesystem.storage_command))
     application.add_handler(CommandHandler("rootlogin", root_cmds.rootlogin_command))

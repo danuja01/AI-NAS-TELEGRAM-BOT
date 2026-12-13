@@ -371,6 +371,27 @@ _NAS_AGENT_FILE_TOOLS = [
         },
         required=["path"],
     ),
+    _tool_entry(
+        "nas_shell_pwd",
+        "Show the user's current NAS folder for shell-style navigation (like `pwd`).",
+    ),
+    _tool_entry(
+        "nas_shell_ls",
+        (
+            "List files in the user's current folder, or in `path` if given. "
+            "Same as Telegram `/ls`."
+        ),
+        {"path": {"type": "string", "description": "Optional absolute or relative directory"}},
+    ),
+    _tool_entry(
+        "nas_shell_cd",
+        (
+            "Change the user's shell folder (`cd`): subfolder name, `..`, `/` for disk root, "
+            "or absolute path. Returns listing after changing."
+        ),
+        {"path": {"type": "string", "description": "Target: e.g. media, .., /, or absolute path"}},
+        required=["path"],
+    ),
 ]
 
 
@@ -902,6 +923,56 @@ def _crowdsec_status() -> str:
         return json.dumps({"ok": False, "error": str(e)})
 
 
+def _shell_pwd(user_id: Optional[int]) -> str:
+    if user_id is None:
+        return json.dumps({"ok": False, "error": "user_id required"})
+    from utils.shell_cwd import get_cwd
+
+    cwd = get_cwd(user_id)
+    return json.dumps({"ok": True, "cwd": cwd})
+
+
+def _shell_ls(user_id: Optional[int], args: Dict[str, Any]) -> str:
+    if user_id is None:
+        return json.dumps({"ok": False, "error": "user_id required"})
+    from utils.shell_cwd import get_cwd, resolve_path_arg
+
+    raw = str(args.get("path", "")).strip()
+    try:
+        path = resolve_path_arg(user_id, raw) if raw else get_cwd(user_id)
+        items = list_directory(path, user_id=user_id, apply_filter=False)
+        slim = [
+            {"name": i["name"], "path": i["path"], "is_dir": i["is_dir"], "size": i["size"]}
+            for i in items[:80]
+        ]
+        return json.dumps(
+            {"ok": True, "cwd": path, "count": len(items), "items": slim, "truncated": len(items) > 80},
+            default=str,
+        )
+    except (PermissionError, FileNotFoundError, NotADirectoryError) as e:
+        return json.dumps({"ok": False, "error": str(e)})
+
+
+def _shell_cd(user_id: Optional[int], args: Dict[str, Any]) -> str:
+    if user_id is None:
+        return json.dumps({"ok": False, "error": "user_id required"})
+    from pathlib import Path as P
+
+    from utils.shell_cwd import resolve_path_arg, set_cwd
+
+    target = str(args.get("path", "")).strip()
+    if not target:
+        return json.dumps({"ok": False, "error": "path is required"})
+    try:
+        resolved = resolve_path_arg(user_id, target)
+        if not P(resolved).is_dir():
+            return json.dumps({"ok": False, "error": f"not a directory: {resolved}"})
+        new = set_cwd(user_id, resolved)
+        return _shell_ls(user_id, {})
+    except (PermissionError, FileNotFoundError, NotADirectoryError) as e:
+        return json.dumps({"ok": False, "error": str(e)})
+
+
 def _file_search(user_id: Optional[int], args: Dict[str, Any]) -> str:
     pattern = str(args.get("pattern", "")).strip()
     if len(pattern) < 1:
@@ -1028,6 +1099,12 @@ def run_nas_tool(
                     "error": "This action must be dispatched with Telegram context (internal)",
                 }
             )
+        if function_name == "nas_shell_pwd":
+            return _shell_pwd(user_id)
+        if function_name == "nas_shell_ls":
+            return _shell_ls(user_id, args)
+        if function_name == "nas_shell_cd":
+            return _shell_cd(user_id, args)
         if function_name == "nas_file_search":
             return _file_search(user_id, args)
         if function_name == "nas_file_list":
@@ -1110,7 +1187,15 @@ async def dispatch_nas_agent_tool(
         )
 
     _NAS_FILE_TOOLS = frozenset(
-        {"nas_file_search", "nas_file_list", "nas_file_preview", "nas_file_send"}
+        {
+            "nas_file_search",
+            "nas_file_list",
+            "nas_file_preview",
+            "nas_file_send",
+            "nas_shell_pwd",
+            "nas_shell_ls",
+            "nas_shell_cd",
+        }
     )
     if function_name in _NAS_FILE_TOOLS:
         from utils.root_session import file_access_needs_root_login

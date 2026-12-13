@@ -149,6 +149,8 @@ async def execute_chat(
                     "`nas_file_list`, `nas_file_preview`, and `nas_file_send` on the full NAS data disk "
                     f"(`{config.DISK_ROOT_PATH}`). When the user asks for any file, search if needed, then "
                     "**nas_file_send** so they receive it in Telegram. "
+                    "For browsing, use **nas_shell_cd**, **nas_shell_ls**, **nas_shell_pwd** "
+                    "(same as `/cd`, `/ls`, `/pwd`). "
                 )
             elif file_access_needs_root_login(user_id):
                 _file_chat = (

@@ -58,6 +58,10 @@ Destructive actions use Telegram confirmations; tell users to run the command th
 - `/find` — Search filenames under allowed roots
 - `/tree` — Directory tree
 - `/storage` — Disk usage for configured paths
+- `/ls` — List folder (shell cwd, or `/ls /path`)
+- `/cd <dir>` — Enter subfolder; `/cd ..` or `/back` — up; `/cd /` — disk root; `/cd` alone lists here
+- `/pwd` — Current shell folder
+- `/getfile <name|path>` — Send file from cwd or disk
 - `/rootlogin` — Elevated NAS file access (password as next message; not on the command line)
 - `/rootlogout` — End elevated session
 - `/rootstatus` — Session status
