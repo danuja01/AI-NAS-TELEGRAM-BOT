@@ -183,13 +183,17 @@ def main():
     """Start the bot."""
     logger.info("Starting NAS Telegram AI Assistant...")
     
-    # Create application
-    application = (
-        Application.builder()
-        .token(config.TELEGRAM_TOKEN)
-        .post_init(post_init)
-        .build()
-    )
+    builder = Application.builder().token(config.TELEGRAM_TOKEN)
+    if config.TELEGRAM_BOT_API_BASE_URL:
+        file_url = config.TELEGRAM_BOT_API_FILE_URL
+        if not file_url and config.TELEGRAM_BOT_API_BASE_URL.endswith("/bot"):
+            file_url = config.TELEGRAM_BOT_API_BASE_URL[:-4] + "/file/bot"
+        builder = builder.base_url(config.TELEGRAM_BOT_API_BASE_URL)
+        if file_url:
+            builder = builder.base_file_url(file_url)
+        logger.info("Using local Telegram Bot API at %s", config.TELEGRAM_BOT_API_BASE_URL)
+
+    application = builder.post_init(post_init).build()
     
     # Register command handlers - Basic
     application.add_handler(CommandHandler("start", basic.start_command))

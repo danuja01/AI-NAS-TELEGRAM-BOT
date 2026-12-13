@@ -13,7 +13,7 @@ import time
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import config
 
@@ -53,14 +53,59 @@ def _make_handler():
             self.end_headers()
             self.wfile.write(body)
 
+        def _send_file(self, file_path: str, download_name: str):
+            from pathlib import Path as P
+
+            p = P(file_path)
+            if not p.is_file():
+                self.send_response(404)
+                self.end_headers()
+                return
+            size = p.stat().st_size
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(size))
+            self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
+            self.end_headers()
+            with p.open("rb") as fh:
+                while True:
+                    chunk = fh.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+
         def do_GET(self):  # noqa: N802
-            path = urlparse(self.path).path.rstrip("/") or "/"
+            parsed = urlparse(self.path)
+            path = parsed.path.rstrip("/") or "/"
             ip = _client_ip(self)
 
             if path == "/health":
                 self.send_response(200)
                 self.end_headers()
                 self.wfile.write(b"ok")
+                return
+
+            if path == "/file/download":
+                if not config.FILE_DOWNLOAD_HTTP_ENABLED or not config.FILE_DOWNLOAD_SECRET:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                if not _rate_limit_ok(ip):
+                    self.send_response(429)
+                    self.end_headers()
+                    return
+                token = parse_qs(parsed.query).get("token", [""])[0]
+                try:
+                    from services.file_download_tokens import verify_download_token
+
+                    _uid, fpath = verify_download_token(token)
+                    name = fpath.rsplit("/", 1)[-1]
+                    logger.info("file download %s to %s", fpath, ip)
+                    self._send_file(fpath, name)
+                except Exception as e:
+                    logger.warning("file download denied from %s: %s", ip, e)
+                    self.send_response(403)
+                    self.end_headers()
                 return
 
             if path != "/stats":

@@ -129,8 +129,20 @@ FILE_ACCESS_REQUIRES_ROOT_LOGIN = _env_bool(
     "FILE_ACCESS_REQUIRES_ROOT_LOGIN",
     bool((ROOT_PASSWORD or "").strip()),
 )
-# Telegram Bot API document limit is 50 MB; stay slightly under.
-TELEGRAM_MAX_FILE_MB = max(1, min(50, int(os.getenv("TELEGRAM_MAX_FILE_MB", "45"))))
+# Telegram Bot API upload limit: 50 MB on api.telegram.org; up to ~2000 MB with a local Bot API server.
+TELEGRAM_BOT_API_BASE_URL = os.getenv("TELEGRAM_BOT_API_BASE_URL", "").strip().rstrip("/")
+TELEGRAM_BOT_API_FILE_URL = os.getenv("TELEGRAM_BOT_API_FILE_URL", "").strip().rstrip("/")
+TELEGRAM_USE_LOCAL_BOT_API = bool(TELEGRAM_BOT_API_BASE_URL)
+_tg_cap = 2000 if TELEGRAM_USE_LOCAL_BOT_API else 50
+_default_tg_mb = 48 if not TELEGRAM_USE_LOCAL_BOT_API else 500
+TELEGRAM_MAX_FILE_MB = max(1, min(_tg_cap, int(os.getenv("TELEGRAM_MAX_FILE_MB", str(_default_tg_mb)))))
+
+# Split oversized files into multiple Telegram documents (each part ≤ chunk size).
+LARGE_FILE_CHUNK_ENABLED = _env_bool("LARGE_FILE_CHUNK_ENABLED", True)
+LARGE_FILE_CHUNK_MB = max(1, min(50, int(os.getenv("LARGE_FILE_CHUNK_MB", "48"))))
+LARGE_FILE_MAX_MB = max(TELEGRAM_MAX_FILE_MB, int(os.getenv("LARGE_FILE_MAX_MB", "2048")))
+# Above this size, prefer a download link over many chunked messages (if HTTP downloads enabled).
+LARGE_FILE_PREFER_LINK_ABOVE_MB = int(os.getenv("LARGE_FILE_PREFER_LINK_ABOVE_MB", "200"))
 
 # When True, `get_network_stats()` runs `tailscale ip -4` (requires Tailscale CLI in the bot environment).
 NETWORK_TAILSCALE_CLI = _env_bool("NETWORK_TAILSCALE_CLI", True)
@@ -252,6 +264,13 @@ CRON_NOTIFY_SECRET = os.getenv("CRON_NOTIFY_SECRET", "").strip()
 CRON_NOTIFY_BIND = os.getenv("CRON_NOTIFY_BIND", "127.0.0.1").strip()
 CRON_NOTIFY_PORT = int(os.getenv("CRON_NOTIFY_PORT", "18765"))
 CRON_NOTIFY_RATE_PER_MINUTE = max(1, int(os.getenv("CRON_NOTIFY_RATE_PER_MINUTE", "30")))
+
+# Signed GET /file/download?token=… on the stats HTTP port (Tailscale/LAN).
+FILE_DOWNLOAD_HTTP_ENABLED = _env_bool("FILE_DOWNLOAD_HTTP_ENABLED", True)
+FILE_DOWNLOAD_SECRET = _env_secret("FILE_DOWNLOAD_SECRET") or CRON_NOTIFY_SECRET
+FILE_DOWNLOAD_PUBLIC_BASE_URL = os.getenv("FILE_DOWNLOAD_PUBLIC_BASE_URL", "").strip().rstrip("/")
+FILE_DOWNLOAD_TTL_SEC = max(60, int(os.getenv("FILE_DOWNLOAD_TTL_SEC", "7200")))
+
 # GET /stats JSON (cpu, ram, temp) on STATS_HTTP_BIND:STATS_HTTP_PORT — enabled by default
 STATS_HTTP_ENABLED = _env_bool("STATS_HTTP_ENABLED", True)
 STATS_HTTP_BIND = os.getenv("STATS_HTTP_BIND", "0.0.0.0").strip() or "0.0.0.0"

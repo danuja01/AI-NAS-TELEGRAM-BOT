@@ -361,7 +361,8 @@ _NAS_AGENT_FILE_TOOLS = [
         (
             "Send a file from the NAS to this Telegram chat as a downloadable document. "
             "Use when the user asks to get/receive/download a specific file. "
-            f"Max size {config.TELEGRAM_MAX_FILE_MB} MB. "
+            f"Single Telegram upload ≤ {config.TELEGRAM_MAX_FILE_MB} MB; larger files are sent as "
+            f"chunked parts (up to {config.LARGE_FILE_MAX_MB} MB) or a time-limited download link. "
             "Requires an exact absolute path; call nas_file_search first if unsure."
         ),
         {
