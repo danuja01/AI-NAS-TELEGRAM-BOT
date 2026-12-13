@@ -16,6 +16,7 @@ from utils.followup_state import (
     clear_all_followup,
     set_cmd_pending_exclusive,
 )
+from utils.root_shell_mode import disable_shell_mode
 from utils.root_session import (
     end_root_session,
     is_root_session_active,
@@ -82,7 +83,7 @@ async def run_root_password_followup(
         chat_id,
         f"🔓 **Root file session active** (~{left} min).\n\n"
         "You can chat naturally — ask for any file by name or path (e.g. “send me backup.zip”) "
-        "or use `/getfile report.pdf`. The assistant will search and deliver files here.\n"
+        "or use `/getfile report.pdf`. Run NAS commands with `/sh docker ps` or `/sh` for shell mode.\n"
         f"File access is limited to your NAS data disk (`{config.DISK_ROOT_PATH}`).\n"
         "Use `/rootlogout` when done.",
         parse_mode="Markdown",
@@ -94,6 +95,7 @@ async def run_root_password_followup(
 async def rootlogout_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     clear_all_followup(context)
+    disable_shell_mode(context)
     if end_root_session(user_id):
         await update.message.reply_text("🔒 Root file session ended. Normal path restrictions apply.")
     else:

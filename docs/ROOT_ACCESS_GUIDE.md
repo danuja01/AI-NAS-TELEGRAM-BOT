@@ -41,9 +41,29 @@ Elevated access is **read-only through the file tools** — it does not open arb
    - Ask: “Send me `backup.zip` from media” or “Give me `.../config.yml`” under your disk.
    - `/rootlogout` when finished.
 
+## Large files (above 50 MB)
+
+Telegram’s public Bot API allows **50 MB per upload**. This bot can still deliver bigger files from your disk:
+
+| Size | Behavior |
+|------|----------|
+| ≤ `TELEGRAM_MAX_FILE_MB` (default 48) | One Telegram document |
+| 50 MB – 200 MB (default) | Several **chunk** messages (`file.part001-of-N`); reassemble with `cat` |
+| ≥ `LARGE_FILE_PREFER_LINK_ABOVE_MB` (default 200) | **Download link** on port `8765` (Tailscale/LAN) |
+| ≤ `LARGE_FILE_MAX_MB` (default 2048) | Hard cap for bot delivery |
+
+Set `FILE_DOWNLOAD_PUBLIC_BASE_URL` to your Tailscale IP (e.g. `http://100.x.x.x:8765`) and `FILE_DOWNLOAD_SECRET` or reuse `CRON_NOTIFY_SECRET`.
+
+For **multi‑GB** single uploads, run Telegram’s [Local Bot API server](https://core.telegram.org/bots/api#using-a-local-bot-api-server) and set:
+
+```bash
+TELEGRAM_BOT_API_BASE_URL=http://127.0.0.1:8081/bot
+TELEGRAM_MAX_FILE_MB=500
+```
+
 ## Limits
 
-- Telegram document uploads are capped at **50 MB** (`TELEGRAM_MAX_FILE_MB`, default 45).
+- Single Telegram upload cap: **50 MB** on `api.telegram.org`, higher with local Bot API.
 - Sessions expire after **`ROOT_SESSION_MINUTES`** (default 60).
 - Failed logins are rate-limited per user.
 

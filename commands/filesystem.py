@@ -3,6 +3,7 @@ File system command handlers.
 """
 
 import logging
+from pathlib import Path
 
 from telegram import Update
 from telegram.ext import ContextTypes
@@ -20,6 +21,8 @@ from services.file_delivery import send_file_document
 from services.file_service import get_file_metadata, search_files_all_roots
 from utils.file_access_prompt import root_login_required_message
 from utils.root_session import file_access_needs_root_login
+from utils.shell_cwd import get_cwd, resolve_path_arg
+from utils.security import validate_path
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,17 @@ async def run_getfile(
         return
     target = path_or_name.strip()
     try:
+        if not target.startswith("/"):
+            cwd = get_cwd(user_id)
+            rel = str((Path(cwd) / target).resolve())
+            if cwd and validate_path(rel, user_id=user_id) and Path(rel).is_file():
+                target = rel
+            elif cwd and validate_path(rel, user_id=user_id) and Path(rel).is_dir():
+                await update.message.reply_text(
+                    f"`{target}` is a folder. Use `/cd {target}` or `/ls`.",
+                    parse_mode="Markdown",
+                )
+                return
         if not target.startswith("/"):
             hits = search_files_all_roots(target, user_id=user_id, max_results=5)
             files = [h for h in hits if not h.get("is_dir")]

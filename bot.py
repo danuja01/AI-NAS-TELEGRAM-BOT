@@ -42,6 +42,8 @@ from commands import (
 )
 from commands import text_followup
 from commands import root_cmds
+from commands import shell_nav
+from commands import root_shell
 
 # Setup logging
 setup_logging()
@@ -108,6 +110,13 @@ TELEGRAM_BOT_COMMANDS = [
     BotCommand("files", "Browse files"),
     BotCommand("find", "Find files"),
     BotCommand("getfile", "Send a file to this chat"),
+    BotCommand("ls", "List folder (shell)"),
+    BotCommand("cd", "Change folder / list"),
+    BotCommand("pwd", "Show current folder"),
+    BotCommand("back", "Parent folder (cd ..)"),
+    BotCommand("sh", "Host shell (needs rootlogin)"),
+    BotCommand("ssh", "Same as /sh"),
+    BotCommand("sh_exit", "Leave shell mode"),
     BotCommand("tree", "Directory tree"),
     BotCommand("storage", "Disk usage paths"),
     BotCommand("rootlogin", "Elevated NAS file access"),
@@ -183,13 +192,17 @@ def main():
     """Start the bot."""
     logger.info("Starting NAS Telegram AI Assistant...")
     
-    # Create application
-    application = (
-        Application.builder()
-        .token(config.TELEGRAM_TOKEN)
-        .post_init(post_init)
-        .build()
-    )
+    builder = Application.builder().token(config.TELEGRAM_TOKEN)
+    if config.TELEGRAM_BOT_API_BASE_URL:
+        file_url = config.TELEGRAM_BOT_API_FILE_URL
+        if not file_url and config.TELEGRAM_BOT_API_BASE_URL.endswith("/bot"):
+            file_url = config.TELEGRAM_BOT_API_BASE_URL[:-4] + "/file/bot"
+        builder = builder.base_url(config.TELEGRAM_BOT_API_BASE_URL)
+        if file_url:
+            builder = builder.base_file_url(file_url)
+        logger.info("Using local Telegram Bot API at %s", config.TELEGRAM_BOT_API_BASE_URL)
+
+    application = builder.post_init(post_init).build()
     
     # Register command handlers - Basic
     application.add_handler(CommandHandler("start", basic.start_command))
@@ -286,6 +299,13 @@ def main():
     application.add_handler(CommandHandler("files", filesystem.files_command))
     application.add_handler(CommandHandler("find", filesystem.find_command))
     application.add_handler(CommandHandler("getfile", filesystem.getfile_command))
+    application.add_handler(CommandHandler("ls", shell_nav.ls_command))
+    application.add_handler(CommandHandler("cd", shell_nav.cd_command))
+    application.add_handler(CommandHandler("pwd", shell_nav.pwd_command))
+    application.add_handler(CommandHandler("back", shell_nav.back_command))
+    application.add_handler(CommandHandler("sh", root_shell.sh_command))
+    application.add_handler(CommandHandler("ssh", root_shell.ssh_command))
+    application.add_handler(CommandHandler("sh_exit", root_shell.sh_exit_command))
     application.add_handler(CommandHandler("tree", filesystem.tree_command))
     application.add_handler(CommandHandler("storage", filesystem.storage_command))
     application.add_handler(CommandHandler("rootlogin", root_cmds.rootlogin_command))

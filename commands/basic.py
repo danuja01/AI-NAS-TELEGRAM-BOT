@@ -72,10 +72,12 @@ HELP_SECTION_BODIES: dict[str, str] = {
         "<code>/tree</code> — Directory tree outline\n"
         "<code>/storage</code> — Disk usage summary for key paths\n"
         "<code>/getfile</code> — Send a file into this chat (path or name)\n"
+        "<code>/ls</code> · <code>/cd</code> · <code>/pwd</code> · <code>/back</code> — Browse like a shell\n"
         "<code>/rootlogin</code> — Unlock full disk for chat + <code>/getfile</code>\n"
         "<code>/rootlogin</code> — Unlock broader NAS paths for chat file delivery (password in next message)\n"
         "<code>/rootlogout</code> — End elevated file session\n"
         "<code>/rootstatus</code> — Whether root file session is active\n"
+        "<code>/sh</code> · <code>/ssh</code> — NAS shell (after rootlogin); <code>/sh_exit</code> leaves shell mode\n"
         "<i>In private chat, ask naturally for a file — the AI can search and send it here.</i>\n"
     ),
     "ai": (

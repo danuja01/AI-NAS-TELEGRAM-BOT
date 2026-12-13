@@ -361,7 +361,8 @@ _NAS_AGENT_FILE_TOOLS = [
         (
             "Send a file from the NAS to this Telegram chat as a downloadable document. "
             "Use when the user asks to get/receive/download a specific file. "
-            f"Max size {config.TELEGRAM_MAX_FILE_MB} MB. "
+            f"Single Telegram upload ≤ {config.TELEGRAM_MAX_FILE_MB} MB; larger files are sent as "
+            f"chunked parts (up to {config.LARGE_FILE_MAX_MB} MB) or a time-limited download link. "
             "Requires an exact absolute path; call nas_file_search first if unsure."
         ),
         {
@@ -370,7 +371,44 @@ _NAS_AGENT_FILE_TOOLS = [
         },
         required=["path"],
     ),
+    _tool_entry(
+        "nas_shell_pwd",
+        "Show the user's current NAS folder for shell-style navigation (like `pwd`).",
+    ),
+    _tool_entry(
+        "nas_shell_ls",
+        (
+            "List files in the user's current folder, or in `path` if given. "
+            "Same as Telegram `/ls`."
+        ),
+        {"path": {"type": "string", "description": "Optional absolute or relative directory"}},
+    ),
+    _tool_entry(
+        "nas_shell_cd",
+        (
+            "Change the user's shell folder (`cd`): subfolder name, `..`, `/` for disk root, "
+            "or absolute path. Returns listing after changing."
+        ),
+        {"path": {"type": "string", "description": "Target: e.g. media, .., /, or absolute path"}},
+        required=["path"],
+    ),
 ]
+
+_NAS_ROOT_SHELL_TOOL = _tool_entry(
+    "nas_root_shell",
+    (
+        "Run one arbitrary bash command on the NAS host (bash -lc via nsenter/SSH). "
+        "**Only when the user has an active /rootlogin session** and ROOT_SHELL_ENABLED. "
+        "Use for docker, systemctl, apt, logs, etc. — not for file send (use nas_file_send)."
+    ),
+    {
+        "command": {
+            "type": "string",
+            "description": "Full shell command string as you would type on the NAS",
+        }
+    },
+    required=["command"],
+)
 
 
 def get_nas_agent_tools(for_rag: bool = False) -> List[Dict[str, Any]]:
@@ -386,6 +424,8 @@ def get_nas_agent_tools(for_rag: bool = False) -> List[Dict[str, Any]]:
         out.append(_NAS_HOST_READONLY_PROFILE_TOOL_ENTRY)
     if config.AGENT_FILE_TOOLS:
         out.extend(_NAS_AGENT_FILE_TOOLS)
+    if config.ROOT_SHELL_ENABLED:
+        out.append(_NAS_ROOT_SHELL_TOOL)
     return out
 
 
@@ -901,6 +941,81 @@ def _crowdsec_status() -> str:
         return json.dumps({"ok": False, "error": str(e)})
 
 
+def _shell_pwd(user_id: Optional[int]) -> str:
+    if user_id is None:
+        return json.dumps({"ok": False, "error": "user_id required"})
+    from utils.shell_cwd import get_cwd
+
+    cwd = get_cwd(user_id)
+    return json.dumps({"ok": True, "cwd": cwd})
+
+
+def _shell_ls(user_id: Optional[int], args: Dict[str, Any]) -> str:
+    if user_id is None:
+        return json.dumps({"ok": False, "error": "user_id required"})
+    from utils.shell_cwd import get_cwd, resolve_path_arg
+
+    raw = str(args.get("path", "")).strip()
+    try:
+        path = resolve_path_arg(user_id, raw) if raw else get_cwd(user_id)
+        items = list_directory(path, user_id=user_id, apply_filter=False)
+        slim = [
+            {"name": i["name"], "path": i["path"], "is_dir": i["is_dir"], "size": i["size"]}
+            for i in items[:80]
+        ]
+        return json.dumps(
+            {"ok": True, "cwd": path, "count": len(items), "items": slim, "truncated": len(items) > 80},
+            default=str,
+        )
+    except (PermissionError, FileNotFoundError, NotADirectoryError) as e:
+        return json.dumps({"ok": False, "error": str(e)})
+
+
+def _shell_cd(user_id: Optional[int], args: Dict[str, Any]) -> str:
+    if user_id is None:
+        return json.dumps({"ok": False, "error": "user_id required"})
+    from pathlib import Path as P
+
+    from utils.shell_cwd import resolve_path_arg, set_cwd
+
+    target = str(args.get("path", "")).strip()
+    if not target:
+        return json.dumps({"ok": False, "error": "path is required"})
+    try:
+        resolved = resolve_path_arg(user_id, target)
+        if not P(resolved).is_dir():
+            return json.dumps({"ok": False, "error": f"not a directory: {resolved}"})
+        new = set_cwd(user_id, resolved)
+        return _shell_ls(user_id, {})
+    except (PermissionError, FileNotFoundError, NotADirectoryError) as e:
+        return json.dumps({"ok": False, "error": str(e)})
+
+
+def _root_shell(user_id: Optional[int], args: Dict[str, Any]) -> str:
+    from commands.root_shell import require_root_shell_session
+    from services.host_runner import run_shell_command
+
+    if user_id is None:
+        return json.dumps({"ok": False, "error": "user_id required"})
+    ok, detail = require_root_shell_session(user_id)
+    if not ok:
+        return json.dumps({"ok": False, "error": detail, "tell_user": "They need /rootlogin first."})
+    command = str(args.get("command", "")).strip()
+    if not command:
+        return json.dumps({"ok": False, "error": "command is required"})
+    result = run_shell_command(command)
+    return json.dumps(
+        {
+            "ok": result.error is None,
+            "exit_code": result.exit_code,
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "error": result.error,
+        },
+        default=str,
+    )
+
+
 def _file_search(user_id: Optional[int], args: Dict[str, Any]) -> str:
     pattern = str(args.get("pattern", "")).strip()
     if len(pattern) < 1:
@@ -1027,6 +1142,14 @@ def run_nas_tool(
                     "error": "This action must be dispatched with Telegram context (internal)",
                 }
             )
+        if function_name == "nas_shell_pwd":
+            return _shell_pwd(user_id)
+        if function_name == "nas_shell_ls":
+            return _shell_ls(user_id, args)
+        if function_name == "nas_shell_cd":
+            return _shell_cd(user_id, args)
+        if function_name == "nas_root_shell":
+            return _root_shell(user_id, args)
         if function_name == "nas_file_search":
             return _file_search(user_id, args)
         if function_name == "nas_file_list":
@@ -1109,7 +1232,15 @@ async def dispatch_nas_agent_tool(
         )
 
     _NAS_FILE_TOOLS = frozenset(
-        {"nas_file_search", "nas_file_list", "nas_file_preview", "nas_file_send"}
+        {
+            "nas_file_search",
+            "nas_file_list",
+            "nas_file_preview",
+            "nas_file_send",
+            "nas_shell_pwd",
+            "nas_shell_ls",
+            "nas_shell_cd",
+        }
     )
     if function_name in _NAS_FILE_TOOLS:
         from utils.root_session import file_access_needs_root_login
