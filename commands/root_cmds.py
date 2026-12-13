@@ -35,8 +35,13 @@ async def rootlogin_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     if not root_password_configured():
         await update.message.reply_text(
-            "⚠️ Root file access is not configured.\n\n"
-            "Set `ROOT_PASSWORD` in the bot `.env` and restart the container.",
+            "⚠️ Root file access is not configured **inside the running bot**.\n\n"
+            "Add `ROOT_PASSWORD=...` to the host `.env` next to `docker-compose.yml`, "
+            "ensure `docker-compose.yml` passes `ROOT_PASSWORD` into the container "
+            "(current repo does), then recreate:\n"
+            "`docker compose up -d --force-recreate`\n\n"
+            "Check: `docker compose exec nas-bot printenv ROOT_PASSWORD` should print a "
+            "non-empty line (password hidden).",
             parse_mode="Markdown",
         )
         return
@@ -76,8 +81,8 @@ async def run_root_password_followup(
     await context.bot.send_message(
         chat_id,
         f"🔓 **Root file session active** (~{left} min).\n\n"
-        "You can chat naturally — ask for files by name or path and the assistant can "
-        "`search`, `preview`, and **send** them here.\n"
+        "You can chat naturally — ask for any file by name or path (e.g. “send me backup.zip”) "
+        "or use `/getfile report.pdf`. The assistant will search and deliver files here.\n"
         f"File access is limited to your NAS data disk (`{config.DISK_ROOT_PATH}`).\n"
         "Use `/rootlogout` when done.",
         parse_mode="Markdown",

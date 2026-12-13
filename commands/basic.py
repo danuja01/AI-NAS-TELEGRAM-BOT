@@ -71,6 +71,8 @@ HELP_SECTION_BODIES: dict[str, str] = {
         "<code>/find</code> — Search filenames under allowed roots\n"
         "<code>/tree</code> — Directory tree outline\n"
         "<code>/storage</code> — Disk usage summary for key paths\n"
+        "<code>/getfile</code> — Send a file into this chat (path or name)\n"
+        "<code>/rootlogin</code> — Unlock full disk for chat + <code>/getfile</code>\n"
         "<code>/rootlogin</code> — Unlock broader NAS paths for chat file delivery (password in next message)\n"
         "<code>/rootlogout</code> — End elevated file session\n"
         "<code>/rootstatus</code> — Whether root file session is active\n"
@@ -141,7 +143,11 @@ Monitor CPU, RAM, disk, temperatures, and system health
 Dashboard, storage scans, and container control
 
 📁 **File System**
-Browse, search, and manage files safely
+Browse and request files from your NAS data disk
+
+🔐 **Chat file access**
+Private chat: `/rootlogin` → password → ask for any file in plain English
+(or `/getfile name.pdf`). Disk: `{config.DISK_ROOT_PATH}`
 
 ⚙️ **Services**
 Manage system services, reboot, shutdown

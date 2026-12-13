@@ -107,6 +107,7 @@ TELEGRAM_BOT_COMMANDS = [
     BotCommand("dtail", "Container log tail"),
     BotCommand("files", "Browse files"),
     BotCommand("find", "Find files"),
+    BotCommand("getfile", "Send a file to this chat"),
     BotCommand("tree", "Directory tree"),
     BotCommand("storage", "Disk usage paths"),
     BotCommand("rootlogin", "Elevated NAS file access"),
@@ -284,6 +285,7 @@ def main():
     # Register command handlers - File System
     application.add_handler(CommandHandler("files", filesystem.files_command))
     application.add_handler(CommandHandler("find", filesystem.find_command))
+    application.add_handler(CommandHandler("getfile", filesystem.getfile_command))
     application.add_handler(CommandHandler("tree", filesystem.tree_command))
     application.add_handler(CommandHandler("storage", filesystem.storage_command))
     application.add_handler(CommandHandler("rootlogin", root_cmds.rootlogin_command))
