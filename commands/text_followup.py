@@ -129,6 +129,11 @@ async def unified_pending_text_handler(update: Update, context: ContextTypes.DEF
     if await handle_acknowledge_all_text(update, context):
         return
 
+    from commands.root_shell import maybe_run_shell_mode_text
+
+    if await maybe_run_shell_mode_text(update, context, user_id, text):
+        return
+
     import config
 
     if (

@@ -43,6 +43,7 @@ from commands import (
 from commands import text_followup
 from commands import root_cmds
 from commands import shell_nav
+from commands import root_shell
 
 # Setup logging
 setup_logging()
@@ -113,6 +114,9 @@ TELEGRAM_BOT_COMMANDS = [
     BotCommand("cd", "Change folder / list"),
     BotCommand("pwd", "Show current folder"),
     BotCommand("back", "Parent folder (cd ..)"),
+    BotCommand("sh", "Host shell (needs rootlogin)"),
+    BotCommand("ssh", "Same as /sh"),
+    BotCommand("sh_exit", "Leave shell mode"),
     BotCommand("tree", "Directory tree"),
     BotCommand("storage", "Disk usage paths"),
     BotCommand("rootlogin", "Elevated NAS file access"),
@@ -299,6 +303,9 @@ def main():
     application.add_handler(CommandHandler("cd", shell_nav.cd_command))
     application.add_handler(CommandHandler("pwd", shell_nav.pwd_command))
     application.add_handler(CommandHandler("back", shell_nav.back_command))
+    application.add_handler(CommandHandler("sh", root_shell.sh_command))
+    application.add_handler(CommandHandler("ssh", root_shell.ssh_command))
+    application.add_handler(CommandHandler("sh_exit", root_shell.sh_exit_command))
     application.add_handler(CommandHandler("tree", filesystem.tree_command))
     application.add_handler(CommandHandler("storage", filesystem.storage_command))
     application.add_handler(CommandHandler("rootlogin", root_cmds.rootlogin_command))

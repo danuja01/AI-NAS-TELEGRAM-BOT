@@ -129,6 +129,11 @@ FILE_ACCESS_REQUIRES_ROOT_LOGIN = _env_bool(
     "FILE_ACCESS_REQUIRES_ROOT_LOGIN",
     bool((ROOT_PASSWORD or "").strip()),
 )
+
+# Arbitrary host shell via /sh and /ssh after /rootlogin (bash -lc on NAS through nsenter/SSH).
+ROOT_SHELL_ENABLED = _env_bool("ROOT_SHELL_ENABLED", True)
+ROOT_SHELL_TIMEOUT_SEC = max(5, int(os.getenv("ROOT_SHELL_TIMEOUT_SEC", "180")))
+ROOT_SHELL_MAX_OUTPUT = max(2000, int(os.getenv("ROOT_SHELL_MAX_OUTPUT", "14000")))
 # Telegram Bot API upload limit: 50 MB on api.telegram.org; up to ~2000 MB with a local Bot API server.
 TELEGRAM_BOT_API_BASE_URL = os.getenv("TELEGRAM_BOT_API_BASE_URL", "").strip().rstrip("/")
 TELEGRAM_BOT_API_FILE_URL = os.getenv("TELEGRAM_BOT_API_FILE_URL", "").strip().rstrip("/")

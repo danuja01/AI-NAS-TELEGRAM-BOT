@@ -65,6 +65,8 @@ Destructive actions use Telegram confirmations; tell users to run the command th
 - `/rootlogin` — Elevated NAS file access (password as next message; not on the command line)
 - `/rootlogout` — End elevated session
 - `/rootstatus` — Session status
+- `/sh <cmd>` or `/ssh <cmd>` — Run bash on the NAS host (requires active `/rootlogin`, `HOST_EXEC_MODE` nsenter/ssh)
+- `/sh` alone — shell mode: each message is a command until `/sh_exit`
 - In **/chat** / **/analyze** / agent **/ask**, when `AGENT_FILE_TOOLS=true`, the assistant may **search, list, preview, and send** files into the chat (`nas_file_*` tools). `/rootlogin` widens reachable paths (`ROOT_ACCESS_PATHS`).
 
 ## AI and documents

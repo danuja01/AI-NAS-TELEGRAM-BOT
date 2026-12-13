@@ -394,6 +394,22 @@ _NAS_AGENT_FILE_TOOLS = [
     ),
 ]
 
+_NAS_ROOT_SHELL_TOOL = _tool_entry(
+    "nas_root_shell",
+    (
+        "Run one arbitrary bash command on the NAS host (bash -lc via nsenter/SSH). "
+        "**Only when the user has an active /rootlogin session** and ROOT_SHELL_ENABLED. "
+        "Use for docker, systemctl, apt, logs, etc. — not for file send (use nas_file_send)."
+    ),
+    {
+        "command": {
+            "type": "string",
+            "description": "Full shell command string as you would type on the NAS",
+        }
+    },
+    required=["command"],
+)
+
 
 def get_nas_agent_tools(for_rag: bool = False) -> List[Dict[str, Any]]:
     """Tools for Chat Completions, including optional read-only host access when configured."""
@@ -408,6 +424,8 @@ def get_nas_agent_tools(for_rag: bool = False) -> List[Dict[str, Any]]:
         out.append(_NAS_HOST_READONLY_PROFILE_TOOL_ENTRY)
     if config.AGENT_FILE_TOOLS:
         out.extend(_NAS_AGENT_FILE_TOOLS)
+    if config.ROOT_SHELL_ENABLED:
+        out.append(_NAS_ROOT_SHELL_TOOL)
     return out
 
 
@@ -973,6 +991,31 @@ def _shell_cd(user_id: Optional[int], args: Dict[str, Any]) -> str:
         return json.dumps({"ok": False, "error": str(e)})
 
 
+def _root_shell(user_id: Optional[int], args: Dict[str, Any]) -> str:
+    from commands.root_shell import require_root_shell_session
+    from services.host_runner import run_shell_command
+
+    if user_id is None:
+        return json.dumps({"ok": False, "error": "user_id required"})
+    ok, detail = require_root_shell_session(user_id)
+    if not ok:
+        return json.dumps({"ok": False, "error": detail, "tell_user": "They need /rootlogin first."})
+    command = str(args.get("command", "")).strip()
+    if not command:
+        return json.dumps({"ok": False, "error": "command is required"})
+    result = run_shell_command(command)
+    return json.dumps(
+        {
+            "ok": result.error is None,
+            "exit_code": result.exit_code,
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "error": result.error,
+        },
+        default=str,
+    )
+
+
 def _file_search(user_id: Optional[int], args: Dict[str, Any]) -> str:
     pattern = str(args.get("pattern", "")).strip()
     if len(pattern) < 1:
@@ -1105,6 +1148,8 @@ def run_nas_tool(
             return _shell_ls(user_id, args)
         if function_name == "nas_shell_cd":
             return _shell_cd(user_id, args)
+        if function_name == "nas_root_shell":
+            return _root_shell(user_id, args)
         if function_name == "nas_file_search":
             return _file_search(user_id, args)
         if function_name == "nas_file_list":

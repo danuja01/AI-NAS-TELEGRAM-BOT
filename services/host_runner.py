@@ -78,6 +78,54 @@ def _resolve_wrapper(inner: Sequence[str]) -> Tuple[List[str], Optional[str]]:
     return [], f"Unknown HOST_EXEC_MODE: {config.HOST_EXEC_MODE}"
 
 
+def run_shell_command(command: str, *, timeout: Optional[int] = None) -> HostExecResult:
+    """
+    Run an arbitrary shell command on the host via bash -lc (nsenter or SSH).
+    Caller must enforce authorization (root session / admin) before invoking.
+    """
+    cmd = (command or "").strip()
+    if not cmd:
+        return HostExecResult("shell", -1, "", "", error="empty command")
+
+    to = timeout if timeout is not None else config.ROOT_SHELL_TIMEOUT_SEC
+    inner = ["bash", "-lc", cmd]
+    argv, err = _resolve_wrapper(inner)
+    if err:
+        return HostExecResult("shell", -1, "", "", error=err)
+
+    logger.warning("host_shell exec (len=%s)", len(cmd))
+    try:
+        proc = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=to if to > 0 else None,
+        )
+        return HostExecResult(
+            "shell",
+            proc.returncode,
+            _truncate(proc.stdout or "", limit=config.ROOT_SHELL_MAX_OUTPUT),
+            _truncate(proc.stderr or "", limit=min(8000, config.ROOT_SHELL_MAX_OUTPUT)),
+        )
+    except subprocess.TimeoutExpired as e:
+        out = e.stdout if isinstance(e.stdout, str) else (
+            e.stdout.decode(errors="replace") if e.stdout else ""
+        )
+        err_out = e.stderr if isinstance(e.stderr, str) else (
+            e.stderr.decode(errors="replace") if e.stderr else ""
+        )
+        return HostExecResult(
+            "shell",
+            -1,
+            _truncate(out),
+            _truncate(err_out, limit=4000),
+            error=f"Timeout after {to}s",
+        )
+    except Exception as e:
+        logger.exception("host_shell failed")
+        return HostExecResult("shell", -1, "", "", error=str(e))
+
+
 def run_profile(
     profile: str,
     *,

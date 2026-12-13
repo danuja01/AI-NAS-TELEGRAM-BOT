@@ -152,6 +152,11 @@ async def execute_chat(
                     "For browsing, use **nas_shell_cd**, **nas_shell_ls**, **nas_shell_pwd** "
                     "(same as `/cd`, `/ls`, `/pwd`). "
                 )
+                if config.ROOT_SHELL_ENABLED:
+                    _file_chat += (
+                        "With root session active, **nas_root_shell** can run NAS terminal commands "
+                        "(or user uses `/sh` / `/ssh`). "
+                    )
             elif file_access_needs_root_login(user_id):
                 _file_chat = (
                     "Full-disk file tools are **locked** until the user runs `/rootlogin`. Do not claim you "
