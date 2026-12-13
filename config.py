@@ -107,7 +107,22 @@ AGENT_HOST_READONLY_TOOL = _env_bool("AGENT_HOST_READONLY_TOOL", False)
 AGENT_FILE_TOOLS = _env_bool("AGENT_FILE_TOOLS", True)
 
 # Elevated NAS file trees after /rootlogin (see utils/root_session.py).
-ROOT_PASSWORD = os.getenv("ROOT_PASSWORD", "")
+def _env_secret(*names: str) -> str:
+    """Read first non-empty secret env var (strips whitespace and optional quotes)."""
+    for name in names:
+        raw = os.getenv(name)
+        if raw is None:
+            continue
+        v = raw.strip()
+        if not v:
+            continue
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+            v = v[1:-1].strip()
+        return v
+    return ""
+
+
+ROOT_PASSWORD = _env_secret("ROOT_PASSWORD", "NAS_ROOT_PASSWORD")
 ROOT_SESSION_MINUTES = max(5, int(os.getenv("ROOT_SESSION_MINUTES", "60")))
 # When ROOT_PASSWORD is set, full-data-disk file access requires an active /rootlogin session.
 FILE_ACCESS_REQUIRES_ROOT_LOGIN = _env_bool(
